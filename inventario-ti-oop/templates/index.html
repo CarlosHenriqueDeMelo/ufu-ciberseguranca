@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Sistema de Inventário TI</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 900px; margin: 50px auto; padding: 20px; }
+        h1 { color: #333; border-bottom: 2px solid #007bff; padding-bottom: 10px; }
+        .secao { background: #f8f9fa; border-radius: 8px; padding: 20px; margin-bottom: 20px; }
+        h2 { color: #555; margin-top: 0; }
+        input, select { margin: 5px; padding: 8px; width: 180px; border: 1px solid #ccc; border-radius: 4px; }
+        button { padding: 8px 15px; background: #007bff; color: white; border: none; cursor: pointer; margin: 5px; border-radius: 4px; }
+        button:hover { background: #0056b3; }
+        button.vermelho { background: #dc3545; }
+        button.vermelho:hover { background: #a71d2a; }
+        .msg { margin-top: 10px; padding: 10px; border-radius: 4px; font-size: 14px; display: none; }
+        .msg.sucesso { background: #d4edda; color: #155724; display: block; }
+        .msg.erro { background: #f8d7da; color: #721c24; display: block; }
+        .msg.info { background: #d1ecf1; color: #0c5460; display: block; white-space: pre; }
+    </style>
+</head>
+<body>
+    <h1>Sistema de Inventário de TI</h1>
+
+    <div class="secao">
+        <h2>Cadastrar Ativo</h2>
+        <input id="cad_id" placeholder="ID" type="number">
+        <input id="cad_nome" placeholder="Nome">
+        <input id="cad_responsavel" placeholder="Responsável">
+        <input id="cad_setor" placeholder="Setor">
+        <select id="cad_tipo">
+            <option>notebook</option>
+            <option>celular</option>
+            <option>computador</option>
+            <option>servidor</option>
+            <option>redes</option>
+        </select>
+        <button onclick="cadastrarAtivo()">Cadastrar</button>
+        <div id="msg_cadastrar" class="msg"></div>
+    </div>
+
+    <div class="secao">
+        <h2>Buscar Ativo</h2>
+        <input id="busca_id" placeholder="ID ou Nome">
+        <button onclick="buscarAtivo()">Buscar</button>
+        <div id="msg_buscar" class="msg"></div>
+    </div>
+
+    <div class="secao">
+        <h2>Listar Todos os Ativos</h2>
+        <button onclick="listarAtivos()">Listar</button>
+        <div id="msg_listar" class="msg"></div>
+    </div>
+
+    <div class="secao">
+        <h2>Remover Ativo</h2>
+        <input id="rem_id" placeholder="ID" type="number">
+        <button class="vermelho" onclick="removerAtivo()">Remover</button>
+        <div id="msg_remover" class="msg"></div>
+    </div>
+
+    <div class="secao">
+        <h2>Adicionar Vulnerabilidade</h2>
+        <input id="vuln_id_ativo" placeholder="ID do Ativo" type="number">
+        <input id="vuln_desc" placeholder="Descrição">
+        <input id="vuln_cat" placeholder="Categoria">
+        <select id="vuln_sev">
+            <option>baixa</option>
+            <option>media</option>
+            <option>alta</option>
+            <option>critica</option>
+        </select>
+        <select id="vuln_status">
+            <option>aberta</option>
+            <option>tratamento</option>
+            <option>corrigida</option>
+            <option>aceita_como_risco</option>
+        </select>
+        <button onclick="adicionarVuln()">Adicionar</button>
+        <div id="msg_vuln" class="msg"></div>
+    </div>
+
+    <div class="secao">
+        <h2>Visualizar Vulnerabilidades</h2>
+        <input id="vis_id_ativo" placeholder="ID do Ativo" type="number">
+        <button onclick="verVulns()">Visualizar</button>
+        <div id="msg_vis_vuln" class="msg"></div>
+    </div>
+
+    <script>
+        function mostrar(id, texto, tipo) {
+            const el = document.getElementById(id);
+            el.textContent = texto;
+            el.className = "msg " + tipo;
+        }
+
+        function limparCampos(...ids) {
+            ids.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.value = "";
+            });
+        }
+
+        async function cadastrarAtivo() {
+            const r = await fetch("/ativos", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({
+                    id: parseInt(document.getElementById("cad_id").value),
+                    nome: document.getElementById("cad_nome").value,
+                    responsavel: document.getElementById("cad_responsavel").value,
+                    setor: document.getElementById("cad_setor").value,
+                    tipo: document.getElementById("cad_tipo").value
+                })
+            });
+            const data = await r.json();
+            if (r.status === 201) {
+                mostrar("msg_cadastrar", "✅ Ativo cadastrado com sucesso!", "sucesso");
+                limparCampos("cad_id", "cad_nome", "cad_responsavel", "cad_setor");
+            } else {
+                mostrar("msg_cadastrar", "❌ " + (data.erro || "Erro ao cadastrar"), "erro");
+            }
+        }
+
+        async function buscarAtivo() {
+            const busca = document.getElementById("busca_id").value;
+            const url = isNaN(busca) || busca === "" ? `/ativos/nome/${busca}` : `/ativos/${busca}`;
+            const r = await fetch(url);
+            const data = await r.json();
+            if (r.status === 404) {
+                mostrar("msg_buscar", "❌ Ativo não encontrado!", "erro");
+            } else {
+                mostrar("msg_buscar", JSON.stringify(data, null, 2), "info");
+            }
+        }
+
+        async function listarAtivos() {
+            const r = await fetch("/ativos");
+            const data = await r.json();
+            if (data.length === 0) {
+                mostrar("msg_listar", "Nenhum ativo cadastrado.", "info");
+            } else {
+                mostrar("msg_listar", JSON.stringify(data, null, 2), "info");
+            }
+        }
+
+        async function removerAtivo() {
+            const id = document.getElementById("rem_id").value;
+            const r = await fetch(`/ativos/${id}`, {method: "DELETE"});
+            const data = await r.json();
+            if (data.erro) {
+                mostrar("msg_remover", "❌ " + data.erro, "erro");
+            } else {
+                mostrar("msg_remover", "✅ " + data.mensagem, "sucesso");
+                limparCampos("rem_id");
+            }
+        }
+
+        async function adicionarVuln() {
+            const r = await fetch("/vulnerabilidades", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({
+                    id_ativo: parseInt(document.getElementById("vuln_id_ativo").value),
+                    descricao: document.getElementById("vuln_desc").value,
+                    categoria: document.getElementById("vuln_cat").value,
+                    severidade: document.getElementById("vuln_sev").value,
+                    status: document.getElementById("vuln_status").value
+                })
+            });
+            const data = await r.json();
+            if (r.status === 201) {
+                mostrar("msg_vuln", "✅ Vulnerabilidade cadastrada!", "sucesso");
+                limparCampos("vuln_id_ativo", "vuln_desc", "vuln_cat");
+            } else {
+                mostrar("msg_vuln", "❌ " + (data.erro || "Erro"), "erro");
+            }
+        }
+
+        async function verVulns() {
+            const id = document.getElementById("vis_id_ativo").value;
+            const r = await fetch(`/vulnerabilidades/${id}`);
+            const data = await r.json();
+            if (data.length === 0) {
+                mostrar("msg_vis_vuln", "Nenhuma vulnerabilidade encontrada.", "info");
+            } else {
+                mostrar("msg_vis_vuln", JSON.stringify(data, null, 2), "info");
+            }
+        }
+    </script>
+</body>
+</html>
